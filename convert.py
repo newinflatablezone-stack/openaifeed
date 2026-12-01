@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 from html.parser import HTMLParser
 
-AVAILABILITY = dict.fromkeys(("in_stock", "out_of_stock", "pre_order", "backorder", "unknown"))
+AVAILABILITY = {"in_stock", "out_of_stock", "pre_order", "backorder", "unknown"}
 FIELDS = """item_id title description url brand image_url price availability seller_name seller_url
 target_countries store_country is_eligible_search is_eligible_checkout is_ads_eligible sale_price
 condition product_category additional_image_urls group_id listing_has_variations variant_dict""".split()
@@ -115,9 +115,15 @@ def convert(item):
     ))
     options = {key: get(key) for key in ("size", "color", "material", "pattern") if get(key)}
     for attr in source["additional_variant_attribute"]:
-        values = {local_name(child.tag): (child.text or "").strip() for child in attr}
-        if values.get("label") and values.get("value"):
-            options[values["label"].lower()] = values["value"]
+        label = ""
+        for child in attr:
+            name = local_name(child.tag)
+            value = (child.text or "").strip()
+            if name == "label":
+                label = value.lower()
+            elif name == "value" and label and value:
+                options[label] = value
+                label = ""
     return row, get("item_group_id"), options
 
 
