@@ -4,9 +4,14 @@ on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [convert.py, .github/workflows/refresh.yml]
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: openai-ads-feed
@@ -16,13 +21,11 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
     env:
       SOURCE_FEED_URL: ${{ secrets.SOURCE_FEED_URL }}
-      SFTP_HOST: ${{ vars.OPENAI_SFTP_HOST }}
-      SFTP_USER: ${{ vars.OPENAI_SFTP_USER }}
-      SFTP_PORT: ${{ vars.OPENAI_SFTP_PORT || '22' }}
-      SFTP_KEY: ${{ secrets.OPENAI_SFTP_KEY }}
-      SFTP_KNOWN_HOSTS: ${{ secrets.OPENAI_SFTP_KNOWN_HOSTS }}
     steps:
       - uses: actions/checkout@v4
       - name: Download and validate catalog
@@ -40,20 +43,13 @@ jobs:
           name: openai-ads-catalog
           path: catalog.csv
           retention-days: 7
-      - name: Upload to OpenAI Ads SFTP
-        if: vars.OPENAI_SFTP_HOST != ''
-        shell: bash
+      - name: Prepare Pages files
         run: |
-          : "${SFTP_KEY:?Set OPENAI_SFTP_KEY}"
-          : "${SFTP_KNOWN_HOSTS:?Set OPENAI_SFTP_KNOWN_HOSTS}"
-          : "${SFTP_USER:?Set OPENAI_SFTP_USER}"
-          umask 077
-          printf '%s\n' "$SFTP_KEY" > "$RUNNER_TEMP/feed-key"
-          printf '%s\n' "$SFTP_KNOWN_HOSTS" > "$RUNNER_TEMP/feed-known-hosts"
-          trap 'rm -f "$RUNNER_TEMP/feed-key" "$RUNNER_TEMP/feed-known-hosts"' EXIT
-          sftp -b - -P "$SFTP_PORT" -i "$RUNNER_TEMP/feed-key" \
-            -o "UserKnownHostsFile=$RUNNER_TEMP/feed-known-hosts" \
-            -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=30 \
-            "$SFTP_USER@$SFTP_HOST" <<'SFTP'
-          put catalog.csv catalog.csv
-          SFTP
+          mkdir public
+          cp catalog.csv public/catalog.csv
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Publish CSV
+        id: publish
+        uses: actions/deploy-pages@v4
