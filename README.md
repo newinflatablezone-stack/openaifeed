@@ -12,10 +12,14 @@
 python3 convert.py source.xml catalog.csv
 ```
 
-## 自动同步到 OpenAI Ads
+## 接入 Ads Manager
 
-在 Ads Manager 的 **Tools → Feeds** 配置 SFTP 和 SSH 公钥认证。GitHub 仓库的 Actions **Variables** 填入返回的 `OPENAI_SFTP_HOST`、`OPENAI_SFTP_USER` 和（端口非 22 时）`OPENAI_SFTP_PORT`。Actions **Secrets** 填入配对的 `OPENAI_SFTP_KEY` 私钥及从可信渠道确认的 `OPENAI_SFTP_KNOWN_HOSTS` 主机公钥记录。非默认端口的记录主机编写为 `[host]:port`。配置后手动运行一次工作流，并在 Ads Manager 的 **Upload History** 确认文件处理结果。
+工作流每天将最新 CSV 发布到 GitHub Pages。只发布商品 CSV。源 XML 地址仍保存在 Actions Secret 里。
 
-公开仓库中的 Actions 产物可能被有访问权限的 GitHub 用户下载。若商品目录需保密，先将仓库设为私有，再配置源链接并运行。
+在 Ads Manager 的 **Tools → Feeds → Import Products → Hosted URL** 填入：
 
-[OpenAI Ads Feed 指南](https://developers.openai.com/ads/product-feeds)
+https://newinflatablezone-stack.github.io/openaifeed/catalog.csv
+
+保存后到 **Upload History** 查看首次导入和接受的商品数量。GitHub Actions 负责更新同一个地址，Ads Manager 按自身的抓取频率读取。转换或发布失败时，上一版成功发布的 CSV 继续可用。查看 Actions 运行记录定位失败原因。
+
+[OpenAI Ads Hosted URL 指南](https://help.openai.com/en/articles/20001268-create-campaigns-from-product-feeds)
